@@ -1,0 +1,77 @@
+
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Alishan Earn</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+*{box-sizing:border-box}
+body{
+ margin:0;background:#101010;color:white;
+ font-family:Arial,sans-serif;padding:20px;
+}
+header{text-align:center;color:#f5c542;font-size:25px;font-weight:bold}
+.card{
+ background:#202020;border:1px solid #80621c;
+ border-radius:18px;padding:20px;margin-top:18px;
+}
+.balance{text-align:center;font-size:35px;color:#ffd34e;font-weight:bold}
+button{
+ background:linear-gradient(135deg,#f8d46a,#b88620);
+ border:0;border-radius:12px;padding:14px;
+ font-weight:bold;width:100%;margin-top:12px;
+}
+nav{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+nav button{font-size:12px;padding:12px 4px}
+h2{color:#f5c542;font-size:19px}
+.muted{color:#aaa;text-align:center}
+</style>
+</head>
+<body>
+<header>👑 ALISHAN EARN</header>
+<div class="card">
+ <p class="muted">ТВОЙ БАЛАНС</p>
+ <div class="balance">🪙 <span id="coins">0</span></div>
+ <button onclick="daily()">🎁 Ежедневный бонус</button>
+</div>
+<div class="card">
+ <h2>🎮 Игровой центр</h2>
+ <p>Нажимай и собирай монеты!</p>
+ <button onclick="earn()">🪙 Получить 10 монет</button>
+</div>
+<div class="card">
+ <h2>🏆 Твой профиль</h2>
+ <p>Добро пожаловать в Alishan Earn!</p>
+ <p id="status" class="muted">Начни своё приключение</p>
+</div>
+<div class="card">
+ <h2>👥 Друзья</h2>
+ <p>Скоро здесь появится система приглашений!</p>
+</div>
+<script>
+let coins=0;
+let bonus=false;
+function update(){
+ document.getElementById("coins").textContent=coins;
+}
+function earn(){
+ coins+=10;update();
+ document.getElementById("status").textContent="Получено 10 монет!";
+}
+function daily(){
+ if(bonus){
+  alert("Бонус уже получен!");
+  return;
+ }
+ coins+=50;bonus=true;update();
+ alert("Поздравляем! +50 монет!");
+}
+if(window.Telegram?.WebApp){
+ Telegram.WebApp.ready();
+ Telegram.WebApp.expand();
+}
+</script>
+</body>
+</html>
