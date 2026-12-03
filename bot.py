@@ -1,7 +1,9 @@
 import os
-import asyncio
 import random
+import threading
 import logging
+
+from flask import Flask
 from telegram import Update
 from telegram.ext import (
     Application,
@@ -11,23 +13,31 @@ from telegram.ext import (
     filters,
 )
 
+logging.basicConfig(level=logging.INFO)
+
 TOKEN = os.getenv("BOT_TOKEN")
 CHANNEL_ID = os.getenv("CHANNEL_ID")
 GROUP_ID = os.getenv("GROUP_ID")
 
-logging.basicConfig(level=logging.INFO)
+web = Flask(__name__)
 
 balances = {}
-
-QUESTIONS = [
+questions = [
     ("Какая столица Франции?", "париж"),
     ("Сколько будет 12 × 8?", "96"),
     ("Какая планета известна как Красная планета?", "марс"),
     ("Сколько дней в високосном году?", "366"),
 ]
 
+@web.route("/")
+def home():
+    return "Alishan Earn Bot is running!"
+
 async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    await update.message.reply_text("👑 Добро пожаловать в Alishan Earn!")
+    await update.message.reply_text(
+        "🚀 Добро пожаловать в Alishan Earn!\n"
+        "Используй /balance, /profile, /games и /leaders."
+    )
 
 async def balance(update: Update, context: ContextTypes.DEFAULT_TYPE):
     user_id = update.effective_user.id
@@ -42,30 +52,34 @@ async def profile(update: Update, context: ContextTypes.DEFAULT_TYPE):
     )
 
 async def games(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    await update.message.reply_text("🎮 Игры публикуются каждые 5 минут в канале!")
+    await update.message.reply_text(
+        "🎮 Новые вопросы публикуются в канале каждые 5 минут."
+    )
 
 async def leaders(update: Update, context: ContextTypes.DEFAULT_TYPE):
     top = sorted(balances.items(), key=lambda x: x[1], reverse=True)[:10]
     if not top:
         await update.message.reply_text("Пока игроков нет.")
         return
-    text = "🏆 ТОП ИГРОКОВ\n\n"
+
+    result = "🏆 ТОП ИГРОКОВ\n\n"
     for place, (user_id, coins) in enumerate(top, 1):
-        text += f"{place}. Игрок {user_id}: {coins} Coins\n"
-    await update.message.reply_text(text)
+        result += f"{place}. Игрок {user_id}: {coins} Coins\n"
+
+    await update.message.reply_text(result)
 
 async def publish_game(context: ContextTypes.DEFAULT_TYPE):
-    question, answer = random.choice(QUESTIONS)
+    question, answer = random.choice(questions)
     context.application.bot_data["answer"] = answer
     context.application.bot_data["winner"] = None
 
     await context.bot.send_message(
         chat_id=CHANNEL_ID,
-        text=f"🎮 ALISHAN EARN — ИГРА!\n\n❓ {question}\n\nПиши ответ в комментариях!"
+        text=f"🎮 ALISHAN EARN\n\n❓ {question}\n\nПиши ответ в группе!"
     )
 
 async def check_answer(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    if update.effective_chat.id != int(GROUP_ID):
+    if str(update.effective_chat.id) != GROUP_ID:
         return
 
     answer = context.application.bot_data.get("answer")
@@ -73,20 +87,17 @@ async def check_answer(update: Update, context: ContextTypes.DEFAULT_TYPE):
         return
 
     if update.message.text.strip().lower() == answer:
-        user_id = update.effective_user.id
+        user = update.effective_user
         reward = random.randint(6, 9)
-        balances[user_id] = balances.get(user_id, 0) + reward
-        context.application.bot_data["winner"] = user_id
+        balances[user.id] = balances.get(user.id, 0) + reward
+        context.application.bot_data["winner"] = user.id
 
         await update.message.reply_text(
-            f"🏆 Победитель: {update.effective_user.first_name}!\n"
+            f"🏆 Победитель: {user.first_name}!\n"
             f"🎁 Награда: {reward} Coins"
         )
 
-async def main():
-    if not TOKEN or not CHANNEL_ID or not GROUP_ID:
-        raise RuntimeError("Set BOT_TOKEN, CHANNEL_ID and GROUP_ID first.")
-
+def run_bot():
     app = Application.builder().token(TOKEN).build()
 
     app.add_handler(CommandHandler("start", start))
@@ -94,14 +105,22 @@ async def main():
     app.add_handler(CommandHandler("profile", profile))
     app.add_handler(CommandHandler("games", games))
     app.add_handler(CommandHandler("leaders", leaders))
-    app.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND, check_answer))
+    app.add_handler(
+        MessageHandler(filters.TEXT & ~filters.COMMAND, check_answer)
+    )
 
-    app.job_queue.run_repeating(publish_game, interval=300, first=10)
+    app.job_queue.run_repeating(
+        publish_game, interval=300, first=10
+    )
 
-    await app.initialize()
-    await app.start()
-    await app.updater.start_polling()
-    await asyncio.Event().wait()
+    app.run_polling()
 
 if __name__ == "__main__":
-    asyncio.run(main())
+    if not TOKEN or not CHANNEL_ID or not GROUP_ID:
+        raise RuntimeError("Не заданы Environment Variables")
+
+    threading.Thread(target=run_bot, daemon=True).start()
+    web.run(
+        host="0.0.0.0",
+        port=int(os.environ.get("PORT", 10000))
+    )
